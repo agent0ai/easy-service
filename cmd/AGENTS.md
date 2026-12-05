@@ -43,7 +43,7 @@ Own the supervisor executable and its process lifetime.
 - `TestExistingControlOwnerPreventsReconciliation` checks that a second supervisor cannot reach state reconciliation or replace the existing live control socket.
 - `make check` covers wiring and cross-package contracts.
 - As root with the documented tools, build a public static test binary: `CGO_ENABLED=0 go test -c -o /tmp/easy-service-tests ./cmd/easy-service`, then `/tmp/easy-service-tests -test.run 'TestReal(RuntimeLifecycle|GoImageEnvironmentAndSetup)' -test.timeout 10m -test.v -real-runtime`.
-- TestRealConfigurationCLIAndRestart uses a built EASY_SERVICE_REAL_BINARY with port-80 access to exercise empty-container status/CLI setup, real app output and startup errors in console/retained logs, pending/accepted restart persistence, asynchronous acceptance, queue coalescing during drain, draft isolation, bad candidates, urgent retirement kill and live log-policy trim.
+- TestRealConfigurationCLIAndRestart uses a built EASY_SERVICE_REAL_BINARY with port-80 access to exercise empty-container status/CLI setup, real app output and startup errors in console/retained logs, pending/accepted restart persistence, asynchronous acceptance, queue coalescing during drain, draft isolation, bad candidates, rejected setup exits hidden by successful descendants, urgent retirement kill and live log-policy trim.
 - Real runtime helpers must be statically linked and executable through their parent directories. Build optional tests with CGO_ENABLED=0 and go test -c -o /tmp/easy-service-tests, then run that executable with -real-runtime. Production Docker builds already use CGO_ENABLED=0.
 
 ## Child DOX Index

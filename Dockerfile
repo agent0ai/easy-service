@@ -28,10 +28,12 @@ RUN curl -fsSLo umoci.tar.gz https://codeload.github.com/opencontainers/umoci/ta
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags='-s -w' -o /out/umoci ./cmd/umoci
 
 FROM debian:trixie-slim AS proot
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config libtalloc-dev \
+COPY proot-exit-status.patch /proot-exit-status.patch
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config libtalloc-dev patch \
  && curl -fsSLo /proot.tar.gz https://codeload.github.com/proot-me/proot/tar.gz/refs/tags/v5.5.0 \
  && echo '287cfb27f58e100b0153006cb352268225bb9ad9d41d9b52ed56d01a22c13e6f  /proot.tar.gz' | sha256sum -c - \
  && mkdir /src && tar -xzf /proot.tar.gz -C /src --strip-components=1 \
+ && patch --batch --forward --fuzz=0 -d /src -p1 < /proot-exit-status.patch \
  && make -C /src/src loader.elf build.h && make -C /src/src proot
 
 FROM debian:trixie-slim

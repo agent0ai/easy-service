@@ -1,0 +1,95 @@
+--- a/src/cli/cli.c
++++ b/src/cli/cli.c
+@@ -493,5 +493,5 @@
+ 
+     /* Start tracing the first tracee and all its children.  */
+-    exit(event_loop());
++    exit(event_loop(tracee->pid));
+ 
+   error:
+--- a/src/tracee/event.h
++++ b/src/tracee/event.h
+@@ -29,5 +29,5 @@
+ 
+ extern int launch_process(Tracee * tracee, char *const argv[]);
+-extern int event_loop();
++extern int event_loop(pid_t command_pid);
+ extern int handle_tracee_event(Tracee * tracee, int tracee_status);
+ extern bool restart_tracee(Tracee * tracee, int signal);
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -115,4 +115,6 @@
+ }
+ 
++static volatile sig_atomic_t tracer_failed;
++
+ /* Send the KILL signal to all tracees when PRoot has received a fatal
+  * signal.  */
+@@ -122,4 +124,5 @@
+     note(NULL, WARNING, INTERNAL, "signal %d received from process %d",
+ 	 signum, siginfo->si_pid);
++    tracer_failed = 1;
+     kill_all_tracees();
+ 
+@@ -212,6 +215,4 @@
+ }
+ 
+-static int last_exit_status = -1;
+-
+ /**
+  * Check if kernel >= 4.8
+@@ -285,6 +286,7 @@
+- * the exit status of the last terminated program.
++ * the exit status of the original guest command.
+  */
+-int event_loop()
+-{
++int event_loop(pid_t command_pid)
++{
++    int command_status = EXIT_FAILURE;
+     struct sigaction signal_action;
+     long status;
+@@ -367,4 +369,16 @@
+ 	}
+ 
++	/* Only the original command determines success. Retire its PID
++	 * after exit so it cannot be confused with a reused PID. */
++	if (pid == command_pid) {
++	    if (WIFEXITED(tracee_status)) {
++		command_status = WEXITSTATUS(tracee_status);
++		command_pid = 0;
++	    } else if (WIFSIGNALED(tracee_status)) {
++		command_status = 128 + WTERMSIG(tracee_status);
++		command_pid = 0;
++	    }
++	}
++
+ 	/* Get information about this tracee. */
+ 	tracee = get_tracee(NULL, pid, true);
+@@ -391,5 +405,5 @@
+     }
+ 
+-    return last_exit_status;
++    return tracer_failed ? EXIT_FAILURE : command_status;
+ }
+ 
+@@ -429,8 +443,7 @@
+ 
+     if (WIFEXITED(tracee_status)) {
+-	last_exit_status = WEXITSTATUS(tracee_status);
+ 	VERBOSE(tracee, 1,
+ 		"vpid %" PRIu64 ": exited with status %d",
+-		tracee->vpid, last_exit_status);
++		tracee->vpid, WEXITSTATUS(tracee_status));
+ 	terminate_tracee(tracee);
+     } else if (WIFSIGNALED(tracee_status)) {
+@@ -660,8 +673,7 @@
+ 
+     if (WIFEXITED(tracee_status)) {
+-	last_exit_status = WEXITSTATUS(tracee_status);
+ 	VERBOSE(tracee, 1,
+ 		"vpid %" PRIu64 ": exited with status %d",
+-		tracee->vpid, last_exit_status);
++		tracee->vpid, WEXITSTATUS(tracee_status));
+ 	terminate_tracee(tracee);
+     } else if (WIFSIGNALED(tracee_status)) {

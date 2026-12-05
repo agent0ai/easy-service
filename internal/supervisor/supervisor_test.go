@@ -299,6 +299,22 @@ func TestOneRestartThenFreshRedeploy(t *testing.T) {
 	}
 }
 
+func TestPreparationUpgradeInvalidatesOnlySetupCaches(t *testing.T) {
+	const oldCheckout = "af610ab68f1f9d7a70b7471b7c6ad19ee7f3cd8d4b3d83211d240f53d02b80c3"
+	const oldSetup = "354325e1ab1577d8d48582bb5cdaf4844a691d13553921ce50ae08fa5101fd66"
+	const oldResume = "35526f6536a6a38be004976483cb092243fb3d9bd83d7db45a0c5296d388abd6"
+	if got := preparedID("revision", "digest", config.Config{}); got != oldCheckout {
+		t.Fatalf("checkout-only cache changed: %s", got)
+	}
+	cfg := config.Config{SetupCommand: "install"}
+	if preparedID("revision", "digest", cfg) == oldSetup {
+		t.Fatal("setup can reuse a cache prepared with the old exit handling")
+	}
+	if got := resumeKey("revision", "digest", cfg); got != oldResume {
+		t.Fatalf("accepted sandbox resume key changed: %s", got)
+	}
+}
+
 func TestPreparationCacheTracksSetupInputs(t *testing.T) {
 	e, _ := engineFor(t, fakeHealth{})
 	sel := revision.Selection{SHA: strings.Repeat("a", 40)}

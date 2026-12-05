@@ -169,7 +169,32 @@ func TestRealConfigurationCLIAndRestart(t *testing.T) {
 	if strings.Contains(joined, "must-stay-outside") {
 		t.Fatal("supervisor environment exposed in retained logs")
 	}
-	cli("config", "set", "APP_MESSAGE=two")
+	for _, failure := range []struct {
+		command string
+		status  string
+	}{
+		{"/bin/busybox true; kill -KILL $$", "137"},
+		{"(/bin/busybox sleep 0.1; exit 0) & exit 23", "23"},
+	} {
+		cli("config", "set", "SETUP_COMMAND="+failure.command, "RUN_COMMAND=echo rejected-setup-started; exit 97")
+		apply := exec.CommandContext(ctx, binary, "config", "apply", "--wait")
+		apply.Env = env
+		if output, err := apply.CombinedOutput(); err == nil || !strings.Contains(string(output), "setup failed: exit status "+failure.status) {
+			t.Fatalf("setup %q: expected exit status %s, got %v %s", failure.command, failure.status, err, output)
+		}
+		if !served("one") {
+			t.Fatalf("failed setup %q interrupted the active app", failure.command)
+		}
+	}
+	prepared, err := os.ReadDir(filepath.Join(data, "prepared"))
+	if err != nil || len(prepared) != 1 {
+		t.Fatalf("failed setup left a prepared filesystem: %v %v", prepared, err)
+	}
+	setupConsole, err := os.ReadFile(consolePath)
+	if err != nil || strings.Contains(string(setupConsole), "rejected-setup-started") {
+		t.Fatalf("failed setup started a candidate: %v", err)
+	}
+	cli("config", "set", "SETUP_COMMAND="+setup, "RUN_COMMAND="+run, "APP_MESSAGE=two")
 	if !served("one") {
 		t.Fatal("pending setting interrupted service")
 	}

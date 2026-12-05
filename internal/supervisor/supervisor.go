@@ -504,18 +504,26 @@ func (e *Engine) removeOtherPrepared(keep ...string) {
 	}
 }
 func preparedID(sha, digest string, cfg config.Config) string {
+	if cfg.SetupCommand != "" {
+		return deploymentInputsID(4, sha, digest, cfg)
+	}
+	return deploymentInputsID(3, sha, digest, cfg)
+}
+
+func deploymentInputsID(version int, sha, digest string, cfg config.Config) string {
 	inputs := struct {
 		Version            int
 		SHA, Digest, Setup string
 		Env                []string
-	}{3, sha, digest, cfg.SetupCommand, cfg.AppEnv}
+	}{version, sha, digest, cfg.SetupCommand, cfg.AppEnv}
 	b, _ := json.Marshal(inputs)
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }
 
 func resumeKey(sha, digest string, cfg config.Config) string {
-	inputs := []string{preparedID(sha, digest, cfg), cfg.GitURL, cfg.RuntimeImage, cfg.RunCommand, cfg.HealthPath}
+	// Previously accepted sandboxes still pass readiness on resume.
+	inputs := []string{deploymentInputsID(3, sha, digest, cfg), cfg.GitURL, cfg.RuntimeImage, cfg.RunCommand, cfg.HealthPath}
 	for _, mount := range cfg.SandboxMounts {
 		inputs = append(inputs, mount.Source, mount.Destination)
 	}

@@ -95,7 +95,7 @@ Default section order:
 - [scripts/AGENTS.md](scripts/AGENTS.md): repository contract checks.
 - [.github/AGENTS.md](.github/AGENTS.md): manual and highest-version multi-platform Docker publication.
 
-The root owns README.md, Dockerfile, compose.yaml, Makefile, go.mod, .gitignore and DOX-LICENSE. Child docs own their named subtrees.
+The root owns README.md, Dockerfile, proot-exit-status.patch, compose.yaml, Makefile, go.mod, .gitattributes, .gitignore and DOX-LICENSE. Child docs own their named subtrees.
 
 ## Project Context and Verification
 
@@ -105,6 +105,7 @@ The root owns README.md, Dockerfile, compose.yaml, Makefile, go.mod, .gitignore 
 - Cross-package tests may fake owned external boundaries; real OCI/runtime and Docker build checks require their documented tools and host prerequisites.
 - Compose uses Docker's default security policies. The supervisor runs as root inside Docker and drops each workload to a unique Linux UID with no_new_privs; PRoot 5.5 translates OCI paths without nested mounts or namespaces.
 - Docker packages the pinned, checksum-verified PRoot source for both amd64 and arm64; older Debian PRoot versions do not support modern filesystem calls.
+- Apply proot-exit-status.patch to bundled PRoot so the original guest command determines its exit status. Preserve failure when that command is signaled or its status is unavailable.
 - Build the supervisor with Go 1.27.3 or a newer patched release on Debian 13 (trixie); keep PRoot and final stages on the same Debian release, include pkg-config for PRoot, and apply available Debian package upgrades in the final stage. Security rebuilds must refresh base images and bypass cached apt layers.
 - Build Skopeo and umoci from pinned, checksum-verified source with the same Go toolchain and explicit security dependency updates; preserve Skopeo's default policy and tool licenses. Scan bundled Go binaries as well as OS packages, since distro package scans can omit embedded Go vulnerabilities. Verify tool changes with real rootless OCI and runtime checks.
 - The same Docker binary starts the supervisor without arguments and provides `status`, `redeploy`, `restart`, `kill-draining`, `config` and `help` subcommands. Control stays on a private Unix socket under DATA_DIR.
